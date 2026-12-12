@@ -1,0 +1,180 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # FolioSpace Library 1.15 is a
+    # self-hosted catalog for your
+    # own books, comics, PDFs,
+    # games and videos: it indexes
+    # the media folders below and
+    # serves a web reader/player
+    # interface and an authenticated
+    # client API from your NAS. No
+    # media content is bundled;
+    # only index files you have the
+    # right to use. Packaged
+    # unmodified from the upstream
+    # author's Docker Hub image
+    # funland/foliospace-library:1.15,
+    # version-pinned for amd64 and
+    # arm64 (verified from the
+    # Docker Hub API), not latest.
+    # One container (Go server);
+    # state is an embedded SQLite
+    # database in the config folder
+    # below, so no external
+    # database is needed. Licence:
+    # AGPL-3.0 (upstream LICENSE
+    # bundled verbatim as
+    # upstream-LICENSE.txt);
+    # FolioSpace Library is
+    # developed by funland co.,Ltd.
+    # and its contributors.
+    image: funland/foliospace-library:1.15
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # Five mounts inside the single
+    # app data folder: data/config
+    # is /config (SQLite database,
+    # generated covers/thumbnails,
+    # runtime cache and the access
+    # token hash), and the media
+    # folders data/library,
+    # data/books, data/games and
+    # data/videos are mounted
+    # read-only at /library,
+    # /books, /games and /videos.
+    # Copy your own book, comic,
+    # game and video files into
+    # those app data subfolders
+    # with the TOS file manager,
+    # then pick the matching
+    # container path (/library,
+    # /books, /games or /videos)
+    # in the first-run setup page.
+    # Privacy: the catalog,
+    # reading progress, favorites,
+    # notes, profiles and token
+    # hash stay in data/config on
+    # this NAS only, and your media
+    # files stay in the folders
+    # above; deleting the app data
+    # folder deletes the catalog
+    # and the copied media with
+    # it, so keep a backup of
+    # anything you cannot replace.
+    # Data is kept until you delete
+    # libraries, items or the app
+    # data folder yourself.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data/config:/config
+      - /Volume1/DockerAppData/__APP_ID__/data/library:/library:ro
+      - /Volume1/DockerAppData/__APP_ID__/data/books:/books:ro
+      - /Volume1/DockerAppData/__APP_ID__/data/games:/games:ro
+      - /Volume1/DockerAppData/__APP_ID__/data/videos:/videos:ro
+    # Web interface:
+    # http://<NAS>:18675/ (port
+    # 8080 inside the container).
+    # No other port is published.
+    # Authentication, verified
+    # live: there is no fixed
+    # default password or token
+    # and no self-registration.
+    # On first start the setup
+    # page asks you to create an
+    # access token (at least 8
+    # characters; only its SHA-256
+    # hash is stored) and to choose
+    # the first library folder.
+    # Complete the setup
+    # immediately after first
+    # start, because until then
+    # anyone who can reach the
+    # port can run it and claim
+    # the token; afterwards setup
+    # is disabled (verified live,
+    # re-running it is rejected).
+    # The same token unlocks the
+    # web interface and native
+    # clients, so store it safely.
+    # Do not publish port 18675
+    # directly to the internet: it
+    # is plain unencrypted HTTP.
+    # Keep it on your trusted LAN,
+    # a VPN, or behind your own
+    # HTTPS reverse proxy.
+    ports:
+      - "18675:8080"
+    # No credentials are set here
+    # and no secret is written in
+    # this file; the access token
+    # is created in the setup page
+    # and only its hash is stored.
+    # Third-party connection
+    # disclosure: by default the
+    # server sends nothing to the
+    # developers and there is no
+    # telemetry. Game cover
+    # matching against Libretro
+    # thumbnails
+    # (thumbnails.libretro.com) is
+    # enabled by default for game
+    # libraries and can be turned
+    # off in the game catalog
+    # settings; it requests cover
+    # artwork by game title. Movie
+    # and TV metadata matching
+    # through TMDB stays off until
+    # you configure your own TMDB
+    # API Read Access Token, and
+    # optional Hasheous hash-based
+    # game metadata lookup is
+    # opt-in. No shared API key is
+    # shipped with this package.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+      - FOLIOSPACE_CONFIG_DIR=/config
+      - FOLIOSPACE_LIBRARY_DIR=/library
+      - FOLIOSPACE_DIRECTORY_ROOTS=/library,/books,/games,/videos
+      - FOLIOSPACE_ADDR=:8080
+      - FOLIOSPACE_SCAN_WORKERS=2
+      - FOLIOSPACE_MEMORY_LIMIT_MB=768
+    # user: "0:0" is DELIBERATE
+    # and required: the upstream
+    # image has no USER, its
+    # entrypoint chowns the config
+    # folder to the foliospace
+    # user 100:101 on every start
+    # and then drops privileges to
+    # that user with su-exec
+    # before starting the server.
+    # Starting the container as
+    # 100:101 would skip the chown
+    # and could leave the app data
+    # config folder unwritable.
+    # No privileged mode, host
+    # networking, extra
+    # capabilities or docker
+    # socket are needed.
+    user: "0:0"
+    # Healthcheck: HTTP-GET the
+    # setup status endpoint on
+    # port 8080 with the wget
+    # shipped in the image, as in
+    # the upstream Compose file
+    # (verified live that it
+    # answers 200 once the server
+    # is up, before and after
+    # setup).
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/setup/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18675
+    protocol: http
