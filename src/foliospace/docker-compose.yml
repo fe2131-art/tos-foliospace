@@ -140,24 +140,14 @@ services:
       - FOLIOSPACE_ADDR=:8080
       - FOLIOSPACE_SCAN_WORKERS=2
       - FOLIOSPACE_MEMORY_LIMIT_MB=768
-    # user: "0:0" is DELIBERATE
-    # and required: the upstream
-    # image has no USER, its
-    # entrypoint chowns the config
-    # folder to the foliospace
-    # user 100:101 on every start
-    # and then drops privileges to
-    # that user with su-exec
-    # before starting the server.
-    # Starting the container as
-    # 100:101 would skip the chown
-    # and could leave the app data
-    # config folder unwritable.
-    # No privileged mode, host
-    # networking, extra
-    # capabilities or docker
-    # socket are needed.
-    user: "0:0"
+    # Non-root: the container runs as the foliospace user
+    # 100:101. The upstream entrypoint only chowns and drops
+    # privileges when started as root; started as 100:101 it
+    # runs the server directly, and the app data config folder
+    # is already owned by this user. No privileged mode, host
+    # networking, extra capabilities or docker socket are
+    # needed.
+    user: "100:101"
     # Healthcheck: HTTP-GET the
     # setup status endpoint on
     # port 8080 with the wget
